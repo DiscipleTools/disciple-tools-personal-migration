@@ -219,6 +219,7 @@ class DT_Personal_Migration_Endpoints
                     return $result;
                 }
                 else if ( $result ) {
+                    delete_transient( 'dt_personal_migration_' . get_current_user_id() );
                     return [
                         'message' => 'Successfully installed connections for groups to contacts!',
                         'next_action' => false,
@@ -291,6 +292,7 @@ class DT_Personal_Migration_Endpoints
                     return $result;
                 }
                 else if ( $result ) {
+                    delete_transient( 'dt_personal_migration_csv_' . get_current_user_id() );
                     return [
                         'message' => 'Successfully installed csv locations!',
                         'next_action' => false,
@@ -370,7 +372,6 @@ class DT_Personal_Migration_Endpoints
 
     public function install( $post_type ){
         $data = get_transient( 'dt_personal_migration_' . get_current_user_id() );
-        dt_write_log( $data );
         if ( ! isset( $data[$post_type]['source_posts'] ) || empty( $data[$post_type]['source_posts'] ) ) {
             return true;
         }
