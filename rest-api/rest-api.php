@@ -3,7 +3,7 @@ if ( !defined( 'ABSPATH' ) ) { exit; } // Exit if accessed directly.
 
 class DT_Personal_Migration_Endpoints
 {
-    public $permissions = [ 'access_contacts', 'dt_all_access_contacts', 'view_project_metrics' ];
+    public $permissions = [ 'access_contacts' ];
 
     //See https://github.com/DiscipleTools/disciple-tools-theme/wiki/Site-to-Site-Link for outside of wordpress authentication
     public function add_api_routes() {
@@ -331,13 +331,37 @@ class DT_Personal_Migration_Endpoints
         }
 
         $json = json_decode( $json_package, true );
-        set_transient( 'dt_personal_migration_' . get_current_user_id(), $json, HOUR_IN_SECONDS );
+        set_transient( 'dt_personal_migration_' . get_current_user_id(), $this->build_migration_state( $json ), HOUR_IN_SECONDS );
 
         return [
             'next_action' => 'install_contacts',
             'message' => 'Successfully installed data!',
             'data' => $json,
         ];
+    }
+
+    /**
+     * Keeps only the source records from a fetched package; the map and work lists are filled by the install steps.
+     */
+    private function build_migration_state( $json ) {
+        $json = is_array( $json ) ? $json : [];
+        $data = [
+            'source' => isset( $json['source'] ) && is_string( $json['source'] ) ? $json['source'] : '',
+            'map' => [],
+        ];
+        foreach ( [ 'contacts', 'groups' ] as $post_type ) {
+            $package = isset( $json[$post_type] ) && is_array( $json[$post_type] ) ? $json[$post_type] : [];
+            $data[$post_type] = [
+                'source_posts' => isset( $package['source_posts'] ) && is_array( $package['source_posts'] ) ? $package['source_posts'] : [],
+                'source_comments' => isset( $package['source_comments'] ) && is_array( $package['source_comments'] ) ? $package['source_comments'] : [],
+                'transferred_posts' => [],
+                'transferred_comments' => [],
+                'connection_posts' => [],
+                'cross_connection_posts' => [],
+                'not_transferred' => [],
+            ];
+        }
+        return $data;
     }
 
     public function install( $post_type ){
@@ -349,11 +373,20 @@ class DT_Personal_Migration_Endpoints
         global $wpdb;
         $loop_limit = 100;
 
-        $already_transferred = $wpdb->get_col( "SELECT meta_value FROM $wpdb->postmeta WHERE meta_key = 'pm_transfer_key'" );
+        $already_transferred = $wpdb->get_col( $wpdb->prepare(
+            "SELECT pm.meta_value
+                    FROM $wpdb->postmeta pm
+                    INNER JOIN $wpdb->dt_share s ON s.post_id = pm.post_id AND s.user_id = %d
+                    WHERE pm.meta_key = 'pm_transfer_key'",
+        get_current_user_id() ) );
 
         $total = count( $data[$post_type]['source_posts'] );
         $loop = 0;
         foreach ( $data[$post_type]['source_posts'] as $index => $contact ) {
+            if ( ! is_array( $contact ) || ! isset( $contact['ID'] ) ) {
+                unset( $data[$post_type]['source_posts'][$index] );
+                continue;
+            }
             $pm_transfer_key = hash( 'sha256', $data['source'] . $contact['ID'] );
 
             if ( ! in_array( $pm_transfer_key, $already_transferred ) ) { // if not already created
@@ -377,9 +410,9 @@ class DT_Personal_Migration_Endpoints
                 }
 
                 // transfer contact data to new post_id
-                $new_contact = DT_Posts::create_post( $post_type, $fields, true, false );
+                $new_contact = DT_Posts::create_post( $post_type, $fields, true );
 
-                if ( is_wp_error( $new_contact ) && empty( $new_contact ) ) { // if error or already added
+                if ( is_wp_error( $new_contact ) ) { // if error or already added
                     dt_write_log( $new_contact );
                 }
                 else {
@@ -506,7 +539,7 @@ class DT_Personal_Migration_Endpoints
             }
 
             // transfer contact data to new post_id
-            $updated_contact = DT_Posts::update_post( $post_type, $post_id, $fields, true, false );
+            $updated_contact = DT_Posts::update_post( $post_type, $post_id, $fields, true );
             if ( is_wp_error( $updated_contact ) ) {
                 dt_write_log( $updated_contact );
             }
@@ -745,7 +778,7 @@ class DT_Personal_Migration_Endpoints
             }
 
             // transfer contact data to new post_id
-            $updated_contact = DT_Posts::update_post( $post_type, $post_id, $fields, true, false );
+            $updated_contact = DT_Posts::update_post( $post_type, $post_id, $fields, true );
             if ( is_wp_error( $updated_contact ) ) {
                 dt_write_log( $updated_contact );
             }
@@ -841,7 +874,7 @@ class DT_Personal_Migration_Endpoints
             }
 
             // transfer contact data to new post_id
-            $updated_contact = DT_Posts::update_post( $post_type, $post_id, $fields, true, false );
+            $updated_contact = DT_Posts::update_post( $post_type, $post_id, $fields, true );
             if ( is_wp_error( $updated_contact ) ) {
                 dt_write_log( $updated_contact );
             }
