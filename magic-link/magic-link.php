@@ -26,16 +26,15 @@ class DT_Personal_Migration_Magic_Link {
     } // End instance()
 
     public function __construct() {
-        $url = dt_get_url_path();
-        if ( strpos( $url, $this->root . '/' . $this->type ) === false ) {
+        $url = dt_get_url_path( true );
+        if ( ! preg_match( '#^' . $this->root . '/' . $this->type . '/([a-f0-9]{64})$#', $url, $matches ) ) {
             return;
         }
 
-        $parts = explode( '/', $url );
-        if ( isset( $parts[2] ) && ! empty( $parts[2] ) ) {
+        if ( ! empty( $matches[1] ) ) {
 
             // test for enabled key
-            $this->public_key = $url_public_key = $parts[2];
+            $this->public_key = $url_public_key = $matches[1];
             global $wpdb;
             $row = $wpdb->get_row($wpdb->prepare(
                 "SELECT *
