@@ -325,7 +325,7 @@ class DT_Personal_Migration_Settings_Tile
                                     let validate = true
                                     jQuery.each(window.csv_array, function(i,v){
                                         if ( header_count !== v.length ) {
-                                            progress.append(`The header count and columns count did not match for this line: <br>${v}<br><br>`)
+                                            progress.append(`The header count and columns count did not match for this line: <br>${window.SHAREDFUNCTIONS.escapeHTML(String(v))}<br><br>`)
                                             jQuery('.loading-spinner').removeClass('active')
                                             validate = false
                                         }
