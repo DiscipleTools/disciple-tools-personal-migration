@@ -900,40 +900,6 @@ class DT_Personal_Migration_Endpoints
         return ! ( $total > $loop_limit );
     }
 
-    public function install_connections( $post_type ){
-        $data = get_transient( 'dt_personal_migration_' . get_current_user_id() );
-
-        $connections = $data[$post_type]['transferred_connections'];
-        dt_write_log( $connections );
-
-
-
-
-        // clean up finished post type
-        unset( $data[$post_type] );
-        set_transient( 'dt_personal_migration_' . get_current_user_id(), $data, HOUR_IN_SECONDS );
-
-        // determine next series of actions or finish
-        if ( isset( $data['contacts'] ) ) {
-            return [
-                'message' => 'Successfully installed install_connections_'.$post_type.'!',
-                'next_action' => 'install_contacts',
-            ];
-        }
-        else if ( isset( $data['groups'] ) ) {
-            return [
-                'message' => 'Successfully installed install_connections_'.$post_type.'!',
-                'next_action' => 'install_groups',
-            ];
-        }
-        else {
-            return [
-                'message' => 'Successfully installed install_connections_'.$post_type.'!',
-                'next_action' => false,
-            ];
-        }
-    }
-
     public function csv_upload( $csv_data ) {
         if ( ! isset( $csv_data['headers'], $csv_data['data'], $csv_data['post_type'] ) ) {
             return new WP_Error( __METHOD__, 'Missing expected params.', [ 'status' => 400 ] );
