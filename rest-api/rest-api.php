@@ -468,7 +468,7 @@ class DT_Personal_Migration_Endpoints
             // loop fields
             foreach ( $contact as $k => $v ) {
 
-                if ( ! isset( $post_type_fields[$k] ) ) {
+                if ( ! isset( $post_type_fields[$k] ) || ! empty( $post_type_fields[$k]['hidden'] ) ) {
                     continue;
                 }
                 if ( in_array( $k, [ 'name', 'post_title' ] ) ) {
@@ -937,6 +937,9 @@ class DT_Personal_Migration_Endpoints
         if ( ! isset( $csv_data['headers'], $csv_data['data'], $csv_data['post_type'] ) ) {
             return new WP_Error( __METHOD__, 'Missing expected params.', [ 'status' => 400 ] );
         }
+        if ( ! in_array( $csv_data['post_type'], [ 'contacts', 'groups' ], true ) || ! DT_Posts::can_create( $csv_data['post_type'] ) ) {
+            return new WP_Error( __METHOD__, __( 'You do not have permission to import this record type.', 'disciple-tools-personal-migration' ), [ 'status' => 403 ] );
+        }
 
         // @todo test headers for including a title field. Fail if no title field.
 
@@ -1044,9 +1047,9 @@ class DT_Personal_Migration_Endpoints
             }
 
             // transfer contact data to new post_id
-            $new_contact = DT_Posts::create_post( $post_type, $fields, true, false );
+            $new_contact = DT_Posts::create_post( $post_type, $fields, true );
 
-            if ( is_wp_error( $new_contact ) && empty( $new_contact ) ) { // if error or already added
+            if ( is_wp_error( $new_contact ) ) { // if error or already added
                 dt_write_log( $new_contact );
             }
             else {
@@ -1096,7 +1099,7 @@ class DT_Personal_Migration_Endpoints
             // loop fields
             foreach ( $record as $k => $v ) {
 
-                if ( ! isset( $post_type_fields[$k] ) ) {
+                if ( ! isset( $post_type_fields[$k] ) || ! empty( $post_type_fields[$k]['hidden'] ) ) {
                     continue;
                 }
                 if ( in_array( $k, [ 'name', 'post_title' ] ) ) {
@@ -1141,7 +1144,7 @@ class DT_Personal_Migration_Endpoints
             }
 
             // transfer contact data to new post_id
-            $updated_contact = DT_Posts::update_post( $post_type, $post_id, $fields, true, false );
+            $updated_contact = DT_Posts::update_post( $post_type, $post_id, $fields, true );
             if ( is_wp_error( $updated_contact ) ) {
                 dt_write_log( $updated_contact );
             }
@@ -1303,7 +1306,7 @@ class DT_Personal_Migration_Endpoints
             }
 
             // transfer contact data to new post_id
-            $updated_contact = DT_Posts::update_post( $post_type, $post_id, $fields, true, false );
+            $updated_contact = DT_Posts::update_post( $post_type, $post_id, $fields, true );
             if ( is_wp_error( $updated_contact ) ) {
                 dt_write_log( $updated_contact );
             }
