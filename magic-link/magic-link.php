@@ -43,7 +43,7 @@ class DT_Personal_Migration_Magic_Link {
                         WHERE meta_key = %s
                           AND meta_value = %s;",
             $wpdb->prefix . 'personal_migration_app_export', $this->public_key ), ARRAY_A );
-            if ( empty( $row ) ) {
+            if ( empty( $row ) || ! is_user_member_of_blog( (int) $row['user_id'] ) ) {
                 return;
             }
             $this->user_id = $row['user_id'];
