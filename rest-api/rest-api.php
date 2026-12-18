@@ -313,30 +313,34 @@ class DT_Personal_Migration_Endpoints
             return new WP_Error( __METHOD__, "Missing url parameters", [ 'status' => 400 ] );
         }
 
-        // Development override
-        $arr = array(
-            "ssl" =>array(
-                "verify_peer" =>false,
-                "verify_peer_name" =>false,
-            ),
-        );
+        $url = $data['url'];
+        if ( ! preg_match( '#^https://[^/?\#]+(/[^?\#]*)?/personal_migration_app/export/[a-f0-9]{64}/?$#i', $url ) || ! wp_http_validate_url( $url ) ) {
+            return new WP_Error( __METHOD__, __( 'The url must be an https export link from a Disciple.Tools site.', 'disciple-tools-personal-migration' ), [ 'status' => 400 ] );
+        }
 
-        $json_package = file_get_contents( $data['url'], false, stream_context_create( $arr ) );
-        if ( ! $json_package ) {
+        $args = [
+            'timeout' => 60,
+            'limit_response_size' => 100 * MB_IN_BYTES,
+        ];
+        $response = wp_safe_remote_get( $url, $args );
+        if ( is_wp_error( $response ) || 200 !== wp_remote_retrieve_response_code( $response ) ) {
             sleep( 2 ); // try again, hopefully response is now transient cached and faster.
-            $json_package = file_get_contents( $data['url'], false, stream_context_create( $arr ) );
-            if ( ! $json_package ) {
+            $response = wp_safe_remote_get( $url, $args );
+            if ( is_wp_error( $response ) || 200 !== wp_remote_retrieve_response_code( $response ) ) {
                 return new WP_Error( __METHOD__, "Failed to retrieve data from JSON url", [ 'status' => 400 ] );
             }
         }
+        $json_package = wp_remote_retrieve_body( $response );
 
         $json = json_decode( $json_package, true );
+        if ( ! is_array( $json ) ) {
+            return new WP_Error( __METHOD__, "Failed to retrieve data from JSON url", [ 'status' => 400 ] );
+        }
         set_transient( 'dt_personal_migration_' . get_current_user_id(), $this->build_migration_state( $json ), HOUR_IN_SECONDS );
 
         return [
             'next_action' => 'install_contacts',
             'message' => 'Successfully installed data!',
-            'data' => $json,
         ];
     }
 
