@@ -27,6 +27,12 @@ class DT_Personal_Migration_Settings_Tile
     public function wp_enqueue_scripts() {
         wp_register_script( 'jquery-csv-js', 'https://cdnjs.cloudflare.com/ajax/libs/jquery-csv/1.0.21/jquery.csv.min.js', [ 'jquery' ], '1.0.21' );
         wp_enqueue_script( 'jquery-csv-js' );
+        add_filter( 'script_loader_tag', function ( $tag, $handle ) {
+            if ( 'jquery-csv-js' === $handle ) {
+                $tag = str_replace( ' src=', ' integrity="sha512-Y8iWYJDo6HiTo5xtml1g4QqHtl/PO1w+dmUpQfQSOTqKNsMhExfyPN2ncNAe9JuJUSKzwK/b6oaNPop4MXzkwg==" crossorigin="anonymous" src=', $tag );
+            }
+            return $tag;
+        }, 10, 2 );
     }
 
     public function dt_custom_fields_settings( $fields, $post_type ){
@@ -325,7 +331,7 @@ class DT_Personal_Migration_Settings_Tile
                                     let validate = true
                                     jQuery.each(window.csv_array, function(i,v){
                                         if ( header_count !== v.length ) {
-                                            progress.append(`The header count and columns count did not match for this line: <br>${v}<br><br>`)
+                                            progress.append(`The header count and columns count did not match for this line: <br>${window.SHAREDFUNCTIONS.escapeHTML(String(v))}<br><br>`)
                                             jQuery('.loading-spinner').removeClass('active')
                                             validate = false
                                         }

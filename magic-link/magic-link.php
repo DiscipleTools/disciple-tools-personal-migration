@@ -26,16 +26,15 @@ class DT_Personal_Migration_Magic_Link {
     } // End instance()
 
     public function __construct() {
-        $url = dt_get_url_path();
-        if ( strpos( $url, $this->root . '/' . $this->type ) === false ) {
+        $url = dt_get_url_path( true );
+        if ( ! preg_match( '#^' . $this->root . '/' . $this->type . '/([a-f0-9]{64})$#', $url, $matches ) ) {
             return;
         }
 
-        $parts = explode( '/', $url );
-        if ( isset( $parts[2] ) && ! empty( $parts[2] ) ) {
+        if ( ! empty( $matches[1] ) ) {
 
             // test for enabled key
-            $this->public_key = $url_public_key = $parts[2];
+            $this->public_key = $url_public_key = $matches[1];
             global $wpdb;
             $row = $wpdb->get_row($wpdb->prepare(
                 "SELECT *
@@ -43,7 +42,7 @@ class DT_Personal_Migration_Magic_Link {
                         WHERE meta_key = %s
                           AND meta_value = %s;",
             $wpdb->prefix . 'personal_migration_app_export', $this->public_key ), ARRAY_A );
-            if ( empty( $row ) ) {
+            if ( empty( $row ) || ! is_user_member_of_blog( (int) $row['user_id'] ) ) {
                 return;
             }
             $this->user_id = $row['user_id'];
@@ -101,6 +100,12 @@ class DT_Personal_Migration_Magic_Link {
                     LEFT JOIN $wpdb->posts p ON s.post_id = p.ID
                     WHERE s.user_id = %s
                         AND p.post_type = 'contacts'
+                        AND NOT EXISTS (
+                            SELECT 1 FROM $wpdb->postmeta pm
+                            WHERE pm.post_id = s.post_id
+                              AND pm.meta_key = 'type'
+                              AND pm.meta_value = 'access'
+                        )
                     ORDER BY s.post_id DESC
                     LIMIT %d
                     ",
@@ -142,13 +147,57 @@ class DT_Personal_Migration_Magic_Link {
         $data['map'] = [];
         $data['source'] = site_url();
         foreach ( $list as $row ) {
-            $data[$row['post_type']]['source_posts'][$row['post_id']] = DT_Posts::get_post( $row['post_type'], $row['post_id'], true, false );
-            $data[$row['post_type']]['source_comments'][$row['post_id']] = get_comments( [ 'post_id' => (int) $row['post_id'], 'post_type' => $row['post_type'] ] );
+            $data[$row['post_type']]['source_posts'][$row['post_id']] = $this->export_post( $row['post_type'], $row['post_id'], $data[$row['post_type']]['source_fields'] );
+            $data[$row['post_type']]['source_comments'][$row['post_id']] = $this->export_comments( $row['post_id'], $row['post_type'] );
             $data[$row['post_type']]['source_posts_total']++;
         }
 
-        set_transient( __METHOD__ . $this->user_id, $data, MINUTE_IN_SECONDS * 5 );
-
         return $data;
+    }
+
+    /**
+     * Returns only registered, non-hidden fields, so other meta (such as magic link keys) stays on this site.
+     */
+    private function export_post( $post_type, $post_id, $field_settings ) {
+        $post = DT_Posts::get_post( $post_type, $post_id, true, false );
+        if ( is_wp_error( $post ) ) {
+            return $post;
+        }
+        $export = [];
+        foreach ( $post as $key => $value ) {
+            if ( in_array( $key, [ 'ID', 'post_type', 'name', 'title', 'post_date', 'last_modified' ], true )
+                || ( isset( $field_settings[$key] ) && empty( $field_settings[$key]['hidden'] ) ) ) {
+                $export[$key] = $value;
+            }
+        }
+        return $export;
+    }
+
+    /**
+     * Returns the comment columns the importer uses, leaving out commenters' emails, IP addresses and user agents.
+     */
+    private function export_comments( $post_id, $post_type ) {
+        $comments = get_comments( [ 'post_id' => (int) $post_id, 'post_type' => $post_type ] );
+        $export = [];
+        foreach ( $comments as $comment ) {
+            $export[] = [
+                'comment_ID' => $comment->comment_ID,
+                'comment_post_ID' => $comment->comment_post_ID,
+                'comment_author' => '',
+                'comment_author_email' => '',
+                'comment_author_url' => '',
+                'comment_author_IP' => '',
+                'comment_date' => $comment->comment_date,
+                'comment_date_gmt' => $comment->comment_date_gmt,
+                'comment_content' => $comment->comment_content,
+                'comment_karma' => $comment->comment_karma,
+                'comment_approved' => $comment->comment_approved,
+                'comment_agent' => '',
+                'comment_type' => $comment->comment_type,
+                'comment_parent' => $comment->comment_parent,
+                'user_id' => 0,
+            ];
+        }
+        return $export;
     }
 }
