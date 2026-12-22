@@ -370,6 +370,16 @@ class DT_Personal_Migration_Endpoints
         return $data;
     }
 
+    /**
+     * The theme refuses a save that includes a read-only field.
+     */
+    private function remove_readonly_fields( $post_type, $fields ) {
+        $field_settings = DT_Posts::get_post_field_settings( $post_type );
+        return array_filter( $fields, function ( $field_key ) use ( $field_settings ) {
+            return empty( $field_settings[$field_key]['readonly'] );
+        }, ARRAY_FILTER_USE_KEY );
+    }
+
     public function install( $post_type ){
         $data = get_transient( 'dt_personal_migration_' . get_current_user_id() );
         if ( ! isset( $data[$post_type]['source_posts'] ) || empty( $data[$post_type]['source_posts'] ) ) {
@@ -415,7 +425,7 @@ class DT_Personal_Migration_Endpoints
                 }
 
                 // transfer contact data to new post_id
-                $new_contact = DT_Posts::create_post( $post_type, $fields, true );
+                $new_contact = DT_Posts::create_post( $post_type, $this->remove_readonly_fields( $post_type, $fields ), true );
 
                 if ( is_wp_error( $new_contact ) ) { // if error or already added
                     dt_write_log( $new_contact );
@@ -544,7 +554,7 @@ class DT_Personal_Migration_Endpoints
             }
 
             // transfer contact data to new post_id
-            $updated_contact = DT_Posts::update_post( $post_type, $post_id, $fields, true );
+            $updated_contact = DT_Posts::update_post( $post_type, $post_id, $this->remove_readonly_fields( $post_type, $fields ), true );
             if ( is_wp_error( $updated_contact ) ) {
                 dt_write_log( $updated_contact );
             }
@@ -783,7 +793,7 @@ class DT_Personal_Migration_Endpoints
             }
 
             // transfer contact data to new post_id
-            $updated_contact = DT_Posts::update_post( $post_type, $post_id, $fields, true );
+            $updated_contact = DT_Posts::update_post( $post_type, $post_id, $this->remove_readonly_fields( $post_type, $fields ), true );
             if ( is_wp_error( $updated_contact ) ) {
                 dt_write_log( $updated_contact );
             }
@@ -879,7 +889,7 @@ class DT_Personal_Migration_Endpoints
             }
 
             // transfer contact data to new post_id
-            $updated_contact = DT_Posts::update_post( $post_type, $post_id, $fields, true );
+            $updated_contact = DT_Posts::update_post( $post_type, $post_id, $this->remove_readonly_fields( $post_type, $fields ), true );
             if ( is_wp_error( $updated_contact ) ) {
                 dt_write_log( $updated_contact );
             }
@@ -1014,7 +1024,7 @@ class DT_Personal_Migration_Endpoints
             }
 
             // transfer contact data to new post_id
-            $new_contact = DT_Posts::create_post( $post_type, $fields, true );
+            $new_contact = DT_Posts::create_post( $post_type, $this->remove_readonly_fields( $post_type, $fields ), true );
 
             if ( is_wp_error( $new_contact ) ) { // if error or already added
                 dt_write_log( $new_contact );
@@ -1111,7 +1121,7 @@ class DT_Personal_Migration_Endpoints
             }
 
             // transfer contact data to new post_id
-            $updated_contact = DT_Posts::update_post( $post_type, $post_id, $fields, true );
+            $updated_contact = DT_Posts::update_post( $post_type, $post_id, $this->remove_readonly_fields( $post_type, $fields ), true );
             if ( is_wp_error( $updated_contact ) ) {
                 dt_write_log( $updated_contact );
             }
@@ -1273,7 +1283,7 @@ class DT_Personal_Migration_Endpoints
             }
 
             // transfer contact data to new post_id
-            $updated_contact = DT_Posts::update_post( $post_type, $post_id, $fields, true );
+            $updated_contact = DT_Posts::update_post( $post_type, $post_id, $this->remove_readonly_fields( $post_type, $fields ), true );
             if ( is_wp_error( $updated_contact ) ) {
                 dt_write_log( $updated_contact );
             }
