@@ -233,7 +233,7 @@ class DT_Personal_Migration_Endpoints
                 }
 
             case 'csv_upload':
-                $result = $this->csv_upload( $params['data'] );
+                $result = $this->csv_upload( $params['data'] ?? null );
                 if ( is_wp_error( $result ) ) {
                     return $result;
                 }
@@ -926,7 +926,7 @@ class DT_Personal_Migration_Endpoints
         foreach ( $csv_data['data'] as $index => $values ) {
             $source_posts[$index] = [];
             foreach ( $values as $i => $v ) {
-                $source_posts[$index][$csv_data['headers'][$i]] = $v;
+                $source_posts[$index][$csv_data['headers'][$i] ?? ''] = $v;
             }
         }
 
@@ -1050,7 +1050,7 @@ class DT_Personal_Migration_Endpoints
 
     public function csv_meta(){
         $data = get_transient( 'dt_personal_migration_csv_' . get_current_user_id() );
-        $post_type = $data['post_type'];
+        $post_type = $data['post_type'] ?? '';
         if ( ! isset( $data['transferred_posts'] ) || empty( $data['transferred_posts'] ) ) {
             return [
                 'message' => 'Successfully installed csv_meta.!',
@@ -1142,7 +1142,7 @@ class DT_Personal_Migration_Endpoints
 
     public function csv_location(){
         $data = get_transient( 'dt_personal_migration_csv_' . get_current_user_id() );
-        $post_type = $data['post_type'];
+        $post_type = $data['post_type'] ?? '';
         if ( ! isset( $data['location_posts'] ) || empty( $data['location_posts'] ) ) {
             return [
                 'message' => 'Successfully added locations from csv!',
